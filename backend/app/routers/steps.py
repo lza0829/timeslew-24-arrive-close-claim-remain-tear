@@ -3,7 +3,6 @@ from fastapi import APIRouter, HTTPException
 from app.db import db
 from app.services import arrival
 from app.services.common import now_iso, row_to_dict
-from app.services import arrive_veil
 
 router = APIRouter(tags=["拨表轨"])
 
@@ -36,8 +35,8 @@ def _panel_step_impl(ticket_id: int):
         t2 = conn.execute("SELECT * FROM sync_tickets WHERE id=?", (ticket_id,)).fetchone()
         d2 = conn.execute("SELECT * FROM devices WHERE id=?", (t["device_id"],)).fetchone()
         return {
-            "校时单": row_to_dict(t2),
-            "设备": row_to_dict(d2),
+            "校时单": dict(row_to_dict(t2), 到站=arrival.is_arrived(t2)),
+            "设备": arrival.device_view(conn, d2),
             "到站口径": outcome[0] if outcome else None,
             "到站动作": outcome[1] if outcome else None,
             "已终态": t2["status"] != "在途",
@@ -46,17 +45,9 @@ def _panel_step_impl(ticket_id: int):
 
 @router.post("/拨表/{ticket_id}")
 def run_step(ticket_id: int):
-    out = _panel_step_impl(ticket_id)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return arrive_veil.after_action(_sc, out)
+    return _panel_step_impl(ticket_id)
 
 @router.get("/拨表")
 def list_steps():
-    out = _panel_steps_list_impl()
-    with db() as _sc:
-        return arrive_veil.overlay_overview(out, _sc)
+    return _panel_steps_list_impl()
 

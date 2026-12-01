@@ -1,5 +1,4 @@
 import React from "react";
-import { usePanel_ac24 as _panel_ac24 } from "./usePanel_ac24"
 import { NavLink, Route, Routes } from "react-router-dom";
 import Devices from "./pages/Devices";
 import Sources from "./pages/Sources";
@@ -23,7 +22,7 @@ const links = [
   ["/rules", "钟规"],
 ];
 
-const _keep_ac24 = (x) => _panel_ac24(x)
+const _keep_ac24 = (x) => x
 export default function App() {
   return (
     <div className="shell">

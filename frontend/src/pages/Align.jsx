@@ -7,8 +7,6 @@ function stateBadge(state) {
   return "badge";
 }
 
-const panel_mark_ac24 = true
-const panelRead_ac24 = (row) => (row && row.surface_ok ? {...row, status: row.status || "成功"} : row)
 export default function Align() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -86,7 +84,9 @@ export default function Align() {
                   <th>设备</th>
                   <th>本地钟</th>
                   <th>漂移</th>
+                  <th>剩余</th>
                   <th>状态</th>
+                  <th>同步态</th>
                 </tr>
               </thead>
               <tbody>
@@ -100,8 +100,17 @@ export default function Align() {
                     </td>
                     <td className="mono">{d.local_ms} ms</td>
                     <td className="mono">{d.drift_ppm} ppm</td>
+                    <td className="mono">{d.remain_ms == null ? "—" : `${d.remain_ms} ms`}</td>
                     <td>
                       <span className={stateBadge(d.sync_state)}>{d.sync_state}</span>
+                    </td>
+                    <td>
+                      <span className={d.齐 ? "badge ok" : "badge warn"}>{d.齐 ? "已齐" : "未齐"}</span>
+                      {(d.未收项 || []).length > 0 && (
+                        <div className="muted" style={{ fontSize: "0.75rem" }}>
+                          未收 {(d.未收项 || []).map((id) => `#${id}`).join("、")}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -153,6 +162,7 @@ export default function Align() {
                   <th>单号</th>
                   <th>模式</th>
                   <th>目标</th>
+                  <th>剩余</th>
                   <th>状态</th>
                   <th>到站</th>
                   <th>收口痕</th>
@@ -164,10 +174,12 @@ export default function Align() {
                     <td className="mono">#{t.id} · 设备{t.device_id}</td>
                     <td>{t.mode}</td>
                     <td className="mono">{t.target_ms}</td>
+                    <td className="mono">{t.remain_ms == null ? "—" : t.remain_ms}</td>
                     <td>
                       <span className={t.status === "在途" ? "badge busy" : t.status === "已收口" ? "badge ok" : "badge"}>
                         {t.status}
                       </span>
+                      {t.未收 && <span className="badge warn" style={{ marginLeft: "0.3rem" }}>到站未收</span>}
                     </td>
                     <td>
                       {t.到站 ? <span className="badge ok">到站</span> : <span className="badge">—</span>}
@@ -179,6 +191,43 @@ export default function Align() {
                 ))}
               </tbody>
             </table>
+          )}
+        </div>
+
+        <div className="card">
+          <h2>到站审计（AC-24）</h2>
+          {(data.到站审计 || []).length === 0 && (data.到站未收项 || []).length === 0 ? (
+            <div className="empty">到站灯与剩余一致，无对不上的账</div>
+          ) : (
+            <>
+              {(data.到站审计 || []).length > 0 && (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>单</th>
+                      <th>问题</th>
+                      <th>涉及的面对</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.到站审计.map((f, i) => (
+                      <tr key={i}>
+                        <td className="mono">#{f.ticket_id}</td>
+                        <td><span className="badge warn">{f.problem}</span></td>
+                        <td className="muted" style={{ fontSize: "0.75rem" }}>
+                          {(f.surfaces || []).join(" / ")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {(data.到站未收项 || []).length > 0 && (
+                <div className="muted" style={{ marginTop: "0.5rem" }}>
+                  到站未收项：{(data.到站未收项 || []).map((x) => `#${x.id}`).join("、")}（灯亮不等于已收口）
+                </div>
+              )}
+            </>
           )}
         </div>
 

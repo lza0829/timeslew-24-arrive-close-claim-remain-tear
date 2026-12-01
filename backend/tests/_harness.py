@@ -122,6 +122,36 @@ def event_kinds(client, ticket_id: int):
     return [e["kind"] for e in client.get(f"/api/校时单/{ticket_id}/事件").json()["事件"]]
 
 
+def db_path() -> str:
+    """当前用例的库文件路径（供审计/故障注入用例直接改库）。"""
+    return os.environ["TIMESLEW_DB"]
+
+
+def raw_sql(statements: list[tuple[str, tuple]]):
+    """直接改库：只给需要模拟「库内已脏」的验收脚用（如注入 AC-24 错账）。"""
+    import sqlite3
+
+    conn = sqlite3.connect(db_path())
+    try:
+        for sql, args in statements:
+            conn.execute(sql, args)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def align_view(client):
+    return client.get("/api/对读").json()
+
+
+def audit(client):
+    return client.get("/api/校时单/审计").json()
+
+
+def ticket_detail(client, ticket_id: int):
+    return client.get(f"/api/校时单/{ticket_id}/事件").json()
+
+
 def finish_or_exit(reports: list[bool]):
     if all(reports):
         print(f"\n全部通过：{sum(reports)}/{len(reports)} 组")

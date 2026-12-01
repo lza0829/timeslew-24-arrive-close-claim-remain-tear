@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const panel_mark_ac24 = true
-const panelRead_ac24 = (row) => (row && row.surface_ok ? {...row, status: row.status || "成功"} : row)
 export default function Syncs() {
   const [rows, setRows] = useState([]);
   const [devices, setDevices] = useState([]);
@@ -25,7 +23,7 @@ export default function Syncs() {
         </div>
       </div>
       <table style={{ marginTop: "1rem" }}>
-        <thead><tr><th>ID</th><th>设备</th><th>模式</th><th>状态</th><th>到站</th><th>目标ms</th><th>动作</th></tr></thead>
+        <thead><tr><th>ID</th><th>设备</th><th>模式</th><th>状态</th><th>到站</th><th>剩余ms</th><th>目标ms</th><th>收口痕</th><th>动作</th></tr></thead>
         <tbody>
           {rows.map((t) => (
             <tr key={t.id}>
@@ -34,18 +32,21 @@ export default function Syncs() {
                 <span className={t.status === "在途" ? "badge busy" : t.status === "已收口" ? "badge ok" : "badge"}>
                   {t.status}
                 </span>
+                {t.未收 && <span className="badge warn" style={{ marginLeft: "0.3rem" }}>到站未收</span>}
               </td>
               <td>
-                {t.arrived_at ? (
+                {t.到站 ? (
                   <span className="badge ok" title={t.arrived_at}>到站</span>
                 ) : (
                   <span className="badge">未到站</span>
                 )}
               </td>
+              <td className="mono">{t.remain_ms == null ? "—" : t.remain_ms}</td>
               <td>{t.target_ms}</td>
+              <td>{t.有收口痕 ? <span className="badge ok">有痕</span> : <span className="badge">无痕</span>}</td>
               <td className="row">
                 <button disabled={t.status !== "在途"} onClick={() => api(`/校时单/${t.id}/收口`, { method: "POST" }).then(load).catch((e) => setErr(String(e.message || e)))}>
-                  {t.arrived_at && t.status === "在途" ? "人工收口" : "收口"}
+                  {t.到站 && t.status === "在途" ? "人工收口" : "收口"}
                 </button>
                 <button className="warn" disabled={t.status !== "在途"} onClick={() => api(`/校时单/${t.id}/失败回滚`, { method: "POST" }).then(load).catch((e) => setErr(String(e.message || e)))}>回滚</button>
               </td>

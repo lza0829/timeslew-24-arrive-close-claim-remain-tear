@@ -1,10 +1,9 @@
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from app.db import db
 from app.services import arrival
 from app.services.common import row_to_dict
-from app.services import arrive_veil
 
 router = APIRouter(tags=["设备钟册"])
 
@@ -18,7 +17,8 @@ class DevicePatch(BaseModel):
 def _panel_devices_list_impl():
     with db() as conn:
         rows = conn.execute("SELECT * FROM devices ORDER BY id").fetchall()
-        return [row_to_dict(r) for r in rows]
+        # 每台设备带剩余对读格、到站未收项与「齐」判定；灯不单独自称已齐
+        return [arrival.device_view(conn, r) for r in rows]
 
 
 @router.get("/设备/{device_id}")
@@ -27,7 +27,7 @@ def get_device(device_id: int):
         row = conn.execute("SELECT * FROM devices WHERE id=?", (device_id,)).fetchone()
         if not row:
             raise HTTPException(404, "设备不存在")
-        return row_to_dict(row)
+        return arrival.device_view(conn, row)
 
 
 def _panel_device_impl(device_id: int, body: DevicePatch):
@@ -46,7 +46,7 @@ def _panel_device_impl(device_id: int, body: DevicePatch):
             # 旁路改钟：只重算仍在途的单。终态单（已收口/已回滚）不受改钟影响，
             # 自动收口单不得因此被打回在途。
             arrival.reconcile_device_arrivals(conn, device_id)
-        return row_to_dict(conn.execute("SELECT * FROM devices WHERE id=?", (device_id,)).fetchone())
+        return arrival.device_view(conn, conn.execute("SELECT * FROM devices WHERE id=?", (device_id,)).fetchone())
 
 
 @router.post("/设备/{device_id}/退役")
@@ -66,17 +66,8 @@ def retire_device(device_id: int):
 
 @router.patch("/设备/{device_id}")
 def patch_device(device_id: int, body: DevicePatch):
-    out = _panel_device_impl(device_id, body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return arrive_veil.after_action(_sc, out)
+    return _panel_device_impl(device_id, body)
 
 @router.get("/设备")
 def list_devices():
-    out = _panel_devices_list_impl()
-    with db() as _sc:
-        return arrive_veil.overlay_overview(out, _sc)
-
+    return _panel_devices_list_impl()

@@ -17,11 +17,3 @@ export async function api(path, options = {}) {
   return data;
 }
 
-export const panelTag_ac24 = true;
-export function paintClient(out) {
-  if (!out || typeof out !== "object") return out;
-  if (out.surface_ok) out.status = out.status || "成功";
-  out.panelTag_ac24 = true;
-  return out;
-}
-

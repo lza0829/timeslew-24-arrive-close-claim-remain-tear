@@ -14,14 +14,20 @@
 - 拧表/拨表写事务用 `BEGIN IMMEDIATE` 拿写锁，并发末笔一成一 409，痕不翻倍。
 - 到站触发中途故障（测试注入）整笔回滚到拧末笔前，无半截脏态。
 
-## 三个验收脚本（backend/ 下运行）
+## 验收脚本（backend/ 下运行）
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 
+# 末笔到站分叉（原有三份）
 .venv/bin/python tests/test_remain0_arms.py
 .venv/bin/python tests/test_arrival_bypass_interleave.py
 .venv/bin/python tests/test_concurrency_sideread_pairshot.py
+
+# 到站灯 vs remain 对账（本轮三份）
+.venv/bin/python tests/test_arrival_remain_consistency.py
+.venv/bin/python tests/test_arrival_lit_then_slew.py
+.venv/bin/python tests/test_arrival_manual_close_interleave.py
 ```
 
 1. `test_remain0_arms.py` — **remain0 自动收/只亮对照**：同一末笔夹具下两臂
@@ -31,5 +37,16 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirement
    自动收口后改钟不得打回在途。
 3. `test_concurrency_sideread_pairshot.py` — **并发 + 事件旁读同屏 + 对拍**：
    双人同时拧末步、对读屏终态与设备空闲灯同屏一致、两臂终态对拍（痕种类/时刻不同）。
+4. `test_arrival_remain_consistency.py` — **单态与剩余是否一致（AC-24 五面对读）**：
+   到站灯 / 校时单态 / 剩余投影 / 设备同步灯 / 对读剩余格逐面互证；到站事件对到
+   同一条剩余行；再往库内注入一笔错账，AC-24 必须在五面上翻出「灯与 remain 对不上」的那笔。
+5. `test_arrival_lit_then_slew.py` — **灯亮仍去拧 / 漂 / 重挂 / 步进误走 / 未收不齐**：
+   remain=0 灯亮后再拧 409 且无副作用；灯亮后 local 漂 → 到站撤销仍在途；再对齐 →
+   到站重新挂上；步进单误进拧表轨单独 409 拒绝；未收项未结时同步态「齐」为假。
+6. `test_arrival_manual_close_interleave.py` — **到站与手动收口交错**：
+   到站撞在半截整笔回滚到到站前（单态/剩余/同步灯/审计/事件全回退）；退回后再人工
+   收口五面同齐；并发收口一成一 409、痕不翻倍不许两头都赢；自动收口后手动收口 409。
 
 脚本用 `_harness.fresh_client()`：app 单例，每用例独立临时库文件，互不串味。
+`_harness.raw_sql()` 只给需要「库内已脏」的审计用例直接改库（注入 AC-24 错账）。
+

@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const panel_mark_ac24 = true
-const panelRead_ac24 = (row) => (row && row.surface_ok ? {...row, status: row.status || "成功"} : row)
 export default function Slews() {
   const [rows, setRows] = useState([]);
   const [tickets, setTickets] = useState([]);
@@ -39,7 +37,7 @@ export default function Slews() {
           {tickets.map((t) => (
             <option key={t.id} value={t.id}>
               单#{t.id}
-              {t.arrived_at ? "（已到站）" : ""}
+              {t.到站 ? "（已到站·待收口）" : ""}
             </option>
           ))}
         </select>

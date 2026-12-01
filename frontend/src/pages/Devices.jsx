@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const panel_mark_ac24 = true
-const panelRead_ac24 = (row) => (row && row.surface_ok ? {...row, status: row.status || "成功"} : row)
 export default function Devices() {
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState("");
@@ -23,7 +21,14 @@ export default function Devices() {
             <div className="row" style={{ marginTop: "0.55rem" }}>
               <span className="badge">漂移 {d.drift_ppm} ppm</span>
               <span className={d.sync_state === "校时中" ? "badge busy" : "badge ok"}>{d.sync_state}</span>
+              {d.remain_ms != null && <span className="badge">剩余 {d.remain_ms} ms</span>}
+              <span className={d.齐 ? "badge ok" : "badge warn"}>{d.齐 ? "已齐" : "未齐"}</span>
             </div>
+            {(d.未收项 || []).length > 0 && (
+              <div className="muted" style={{ marginTop: "0.35rem" }}>
+                到站未收：{(d.未收项 || []).map((id) => `#${id}`).join("、")}（灯亮不代表已收口）
+              </div>
+            )}
             <div className="muted" style={{ marginTop: "0.55rem" }}>
               {d.note}
             </div>
